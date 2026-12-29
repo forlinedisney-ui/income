@@ -193,7 +193,7 @@ class MainActivity : Activity() {
         val filtered = all.filter { it.createdAt >= start && it.createdAt <= now }
         val total = filtered.sumOf { it.amount }
         val periodName = listOf("วันนี้", "สัปดาห์นี้", "เดือนนี้")[selectedPeriod]
-        summary.text = "${money.format(total)} บาท\nรายได้$periodName"
+        summary.text = "${money.format(total)} บาท\n$periodName"
         list.removeAllViews()
         if (all.isEmpty()) {
             list.addView(TextView(this).apply {
