@@ -98,7 +98,7 @@ class MainActivity : Activity() {
             hint = "0"
             textSize = 28f
             inputType = InputType.TYPE_CLASS_NUMBER
-            setMaxLines = 1
+            setMaxLines(1)
             setTextColor(dark)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
