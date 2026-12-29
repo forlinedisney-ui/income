@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         db = IncomeDb(this)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(246,249,247)) }
         root.addView(TextView(this).apply {
-            text = "บันทึกรายได้"; textSize = 24f; setTextColor(dark); setTypeface(null, Typeface.BOLD)
+            text = "บันทึก"; textSize = 24f; setTextColor(dark); setTypeface(null, Typeface.BOLD)
             setPadding(dp(18), dp(18), dp(18), dp(12))
         })
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(8)) }
