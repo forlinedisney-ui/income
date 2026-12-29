@@ -193,7 +193,7 @@ class MainActivity : Activity() {
         val filtered = all.filter { it.createdAt >= start && it.createdAt <= now }
         val total = filtered.sumOf { it.amount }
         val periodName = listOf("วันนี้", "สัปดาห์นี้", "เดือนนี้")[selectedPeriod]
-        summary.text = "${money.format(total)} บาท\n$periodName"
+        summary.text = "${money.format(total)} \n$periodName"
         list.removeAllViews()
         if (all.isEmpty()) {
             list.addView(TextView(this).apply {
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
                 .format(Date(item.createdAt))
             val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val info = TextView(this).apply {
-                text = "${money.format(item.amount)} บาท\n$date"
+                text = "${money.format(item.amount)} \n$date"
                 textSize = 16f; setTextColor(dark)
                 setPadding(0, dp(4), 0, dp(4))
             }
