@@ -124,7 +124,7 @@ class MainActivity : Activity() {
 
         root.addView(label("สรุป").apply { setPadding(0, dp(20), 0, dp(8)) })
         summary = TextView(this).apply {
-            textSize = 28f
+            textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(green)
             setPadding(dp(16), dp(16), dp(16), dp(16))
