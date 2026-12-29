@@ -24,8 +24,21 @@ class IncomeDb(context: android.content.Context) : SQLiteOpenHelper(context, "in
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
     fun add(amount: Long) {
-        writableDatabase.execSQL("INSERT INTO incomes(amount, created_at) VALUES(?, ?)", arrayOf(amount, System.currentTimeMillis()))
+    val values = android.content.ContentValues().apply {
+        put("amount", amount)
+        put("created_at", System.currentTimeMillis())
     }
+
+    val result = writableDatabase.insert(
+        "incomes",
+        null,
+        values
+    )
+
+    if (result == -1L) {
+        throw Exception("ไม่สามารถบันทึกข้อมูลได้")
+    }
+}
     fun deleteAll() { writableDatabase.delete("incomes", null, null) }
     fun all(): List<Income> {
         val items = mutableListOf<Income>()
