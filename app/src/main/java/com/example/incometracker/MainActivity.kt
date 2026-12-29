@@ -4,11 +4,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputType
-import android.view.Gravity
-import android.view.View
-import android.widget.*
 import android.graphics.Color
 import android.graphics.Typeface
+import android.view.Gravity
+import android.widget.*
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.text.NumberFormat
@@ -19,252 +18,154 @@ import java.util.Locale
 
 data class Income(val id: Long, val amount: Long, val createdAt: Long)
 
-class IncomeDb(context: android.content.Context) :
-    SQLiteOpenHelper(context, "income_tracker.db", null, 1) {
+class IncomeDb(context: android.content.Context) : SQLiteOpenHelper(context, "income_tracker.db", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("""
-            CREATE TABLE incomes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                amount INTEGER NOT NULL CHECK(amount > 0),
-                created_at INTEGER NOT NULL
-            )
-        """.trimIndent())
+        db.execSQL("CREATE TABLE incomes (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL CHECK(amount > 0), created_at INTEGER NOT NULL)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
     fun add(amount: Long) {
-        writableDatabase.execSQL(
-            "INSERT INTO incomes(amount, created_at) VALUES(?, ?)",
-            arrayOf(amount, System.currentTimeMillis())
-        )
+        writableDatabase.execSQL("INSERT INTO incomes(amount, created_at) VALUES(?, ?)", arrayOf(amount, System.currentTimeMillis()))
     }
-    fun update(id: Long, amount: Long) {
-        writableDatabase.execSQL("UPDATE incomes SET amount=? WHERE id=?", arrayOf(amount, id))
-    }
-    fun delete(id: Long) {
-        writableDatabase.delete("incomes", "id=?", arrayOf(id.toString()))
-    }
+    fun deleteAll() { writableDatabase.delete("incomes", null, null) }
     fun all(): List<Income> {
-        val result = mutableListOf<Income>()
-        readableDatabase.rawQuery(
-            "SELECT id, amount, created_at FROM incomes ORDER BY created_at DESC, id DESC", null
-        ).use { c ->
-            while (c.moveToNext()) result.add(Income(c.getLong(0), c.getLong(1), c.getLong(2)))
+        val items = mutableListOf<Income>()
+        readableDatabase.rawQuery("SELECT id, amount, created_at FROM incomes ORDER BY created_at DESC, id DESC", null).use { c ->
+            while (c.moveToNext()) items.add(Income(c.getLong(0), c.getLong(1), c.getLong(2)))
         }
-        return result
+        return items
     }
 }
 
 class MainActivity : Activity() {
     private lateinit var db: IncomeDb
-    private lateinit var amountInput: EditText
-    private lateinit var summary: TextView
-    private lateinit var list: LinearLayout
-    private var selectedPeriod = 0 // 0 day, 1 week, 2 month
+    private lateinit var content: LinearLayout
+    private var page = 0
     private val green = Color.rgb(22, 131, 74)
-    private val dark = Color.rgb(30, 41, 35)
+    private val dark = Color.rgb(31, 41, 35)
     private val muted = Color.rgb(105, 117, 110)
     private val money = NumberFormat.getNumberInstance(Locale("th", "TH"))
+
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         db = IncomeDb(this)
-        buildScreen()
-        refresh()
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(246, 249, 247))
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(246,249,247)) }
+        root.addView(TextView(this).apply {
+            text = "บันทึกรายได้"; textSize = 24f; setTextColor(dark); setTypeface(null, Typeface.BOLD)
             setPadding(dp(18), dp(18), dp(18), dp(12))
-        }
-        val title = TextView(this).apply {
-            text = "💰  บันทึก"
-            textSize = 25f
-            setTextColor(dark)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(8), 0, dp(18))
-        }
-        root.addView(title)
-
-        val inputCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(16))
-            setBackgroundColor(Color.WHITE)
-        }
-        inputCard.addView(label("จำนวน"))
-        amountInput = EditText(this).apply {
-            hint = "0"
-            textSize = 28f
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setMaxLines(1)
-            setTextColor(dark)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        inputCard.addView(amountInput, LinearLayout.LayoutParams(-1, dp(58)))
-        val save = Button(this).apply {
-            text = "＋  บันทึก"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(green)
-            setOnClickListener {
-                val value = amountInput.text.toString().toLongOrNull()
-                if (value == null || value <= 0) {
-                    amountInput.error = "กรุณากรอกตัวเลขมากกว่า 0"
-                } else {
-                    db.add(value)
-                    amountInput.text.clear()
-                    refresh()
-                    Toast.makeText(this@MainActivity, "บันทึกแล้ว", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        inputCard.addView(save, LinearLayout.LayoutParams(-1, dp(52)))
-        root.addView(inputCard)
-
-        root.addView(label("สรุป").apply { setPadding(0, dp(20), 0, dp(8)) })
-        summary = TextView(this).apply {
-            textSize = 18f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(green)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            setBackgroundColor(Color.WHITE)
-        }
-        root.addView(summary, LinearLayout.LayoutParams(-1, -2))
-
-        val tabs = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, dp(8))
-        }
-        listOf("วัน", "สัปดาห์", "เดือน").forEachIndexed { index, text ->
-            val b = Button(this).apply {
-                this.text = text
-                textSize = 12f
-                setOnClickListener { selectedPeriod = index; refresh() }
-            }
-            tabs.addView(b, LinearLayout.LayoutParams(0, dp(48), 1f))
-        }
-        root.addView(tabs)
-
-        root.addView(label("ประวัติรายการ  ·  แตะ แก้ไข หรือ ลบ").apply {
-            setPadding(0, dp(8), 0, dp(8))
         })
-        val scroll = ScrollView(this)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(8)) }
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nav = LinearLayout(this).apply { setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(5), dp(8), dp(5)) }
+        nav.addView(Button(this).apply { text = "หน้าแรก"; setOnClickListener { page = 0; render() } }, LinearLayout.LayoutParams(0, dp(50), 1f))
+        nav.addView(Button(this).apply { text = "สรุปยอด"; setOnClickListener { page = 1; render() } }, LinearLayout.LayoutParams(0, dp(50), 1f))
+        root.addView(nav)
         setContentView(root)
+        render()
     }
 
-    private fun label(text: String) = TextView(this).apply {
-        this.text = text
-        textSize = 15f
-        setTextColor(muted)
+    private fun label(s: String, size: Float = 15f) = TextView(this).apply { text = s; textSize = size; setTextColor(muted) }
+
+    private fun render() {
+        content.removeAllViews()
+        if (page == 0) renderHome() else renderSummary()
     }
 
-    private fun startOfDay(time: Long): Long {
-        val c = Calendar.getInstance().apply { timeInMillis = time }
-        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
-        c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+    private fun renderHome() {
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(14), dp(12), dp(14), dp(14)) }
+        val input = EditText(this).apply {
+            hint = "กรอกจำนวนเงิน"; textSize = 24f; inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(dark); setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        card.addView(input, LinearLayout.LayoutParams(-1, dp(58)))
+        card.addView(Button(this).apply {
+            text = "บันทึก"; setTextColor(Color.WHITE); setBackgroundColor(green)
+            setOnClickListener {
+                val n = input.text.toString().toLongOrNull()
+                if (n == null || n <= 0) input.error = "กรุณากรอกตัวเลขมากกว่า 0"
+                else {
+                    db.add(n)
+                    Toast.makeText(this@MainActivity, "บันทึกแล้ว", Toast.LENGTH_SHORT).show()
+                    render()
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)))
+        content.addView(card)
+        content.addView(TextView(this).apply {
+            text = "ตารางรายการที่บันทึกแล้ว"; textSize = 18f; setTextColor(dark); setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(16), 0, dp(8))
+        })
+
+        val scroll = ScrollView(this)
+        val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
+        val header = LinearLayout(this).apply { setBackgroundColor(Color.rgb(230,240,233)); setPadding(dp(10),dp(10),dp(10),dp(10)) }
+        header.addView(cell("วันที่ / เวลา", true), LinearLayout.LayoutParams(0,-2,1.4f))
+        header.addView(cell("จำนวนเงิน (บาท)", true), LinearLayout.LayoutParams(0,-2,1f))
+        table.addView(header)
+        val entries = db.all()
+        if (entries.isEmpty()) {
+            table.addView(TextView(this).apply { text = "ยังไม่มีข้อมูล"; gravity = Gravity.CENTER; setTextColor(muted); setPadding(dp(8),dp(28),dp(8),dp(28)) })
+        } else entries.forEach { item ->
+            val row = LinearLayout(this).apply { setPadding(dp(10),dp(11),dp(10),dp(11)) }
+            val date = SimpleDateFormat("dd/MM/yyyy\\nHH:mm", Locale("th","TH")).format(Date(item.createdAt))
+            row.addView(cell(date), LinearLayout.LayoutParams(0,-2,1.4f))
+            row.addView(cell(money.format(item.amount)), LinearLayout.LayoutParams(0,-2,1f))
+            table.addView(row)
+            table.addView(android.view.View(this).apply { setBackgroundColor(Color.rgb(235,239,236)) }, LinearLayout.LayoutParams(-1,dp(1)))
+        }
+        scroll.addView(table)
+        content.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        content.addView(Button(this).apply {
+            text = "ลบข้อมูลทั้งหมด"; setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(190,48,48))
+            isEnabled = entries.isNotEmpty(); alpha = if (entries.isEmpty()) 0.45f else 1f
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("ยืนยันการลบข้อมูลทั้งหมด")
+                    .setMessage("รายการรายได้ทั้งหมดจะถูกลบและไม่สามารถเรียกคืนได้")
+                    .setNegativeButton("ยกเลิก", null)
+                    .setPositiveButton("ลบทั้งหมด") { _, _ -> db.deleteAll(); render(); Toast.makeText(this@MainActivity,"ลบข้อมูลแล้ว",Toast.LENGTH_SHORT).show() }
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(-1,dp(50)).apply { topMargin = dp(10) })
+    }
+
+    private fun cell(s: String, bold: Boolean = false) = TextView(this).apply {
+        text = s; textSize = 14f; setTextColor(dark); if (bold) setTypeface(null,Typeface.BOLD)
+    }
+
+    private fun startDay(t: Long): Long {
+        val c = Calendar.getInstance().apply { timeInMillis = t }
+        c.set(Calendar.HOUR_OF_DAY,0); c.set(Calendar.MINUTE,0); c.set(Calendar.SECOND,0); c.set(Calendar.MILLISECOND,0)
         return c.timeInMillis
     }
-    private fun startOfWeek(time: Long): Long {
-        val c = Calendar.getInstance().apply { timeInMillis = startOfDay(time) }
-        val day = c.get(Calendar.DAY_OF_WEEK)
-        val diff = (day + 5) % 7 // Monday start
-        c.add(Calendar.DAY_OF_MONTH, -diff)
+    // Calendar.SUNDAY is the first day of the week.
+    private fun startWeekSunday(t: Long): Long {
+        val c = Calendar.getInstance().apply { timeInMillis = startDay(t) }
+        c.add(Calendar.DAY_OF_MONTH, -(c.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY))
         return c.timeInMillis
     }
-    private fun startOfMonth(time: Long): Long {
-        val c = Calendar.getInstance().apply { timeInMillis = time }
-        c.set(Calendar.DAY_OF_MONTH, 1)
-        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
-        c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+    private fun startMonth(t: Long): Long {
+        val c = Calendar.getInstance().apply { timeInMillis = t }
+        c.set(Calendar.DAY_OF_MONTH,1); c.set(Calendar.HOUR_OF_DAY,0); c.set(Calendar.MINUTE,0)
+        c.set(Calendar.SECOND,0); c.set(Calendar.MILLISECOND,0)
         return c.timeInMillis
     }
-    private fun refresh() {
+    private fun renderSummary() {
         val now = System.currentTimeMillis()
-        val start = when (selectedPeriod) {
-            0 -> startOfDay(now)
-            1 -> startOfWeek(now)
-            else -> startOfMonth(now)
-        }
-        val all = db.all()
-        val filtered = all.filter { it.createdAt >= start && it.createdAt <= now }
-        val total = filtered.sumOf { it.amount }
-        val periodName = listOf("วันนี้", "สัปดาห์นี้", "เดือนนี้")[selectedPeriod]
-        summary.text = "${money.format(total)} \n$periodName"
-        list.removeAllViews()
-        if (all.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "ยังไม่มีรายการรายได้"
-                textSize = 15f; setTextColor(muted); gravity = Gravity.CENTER
-                setPadding(0, dp(28), 0, dp(28))
-            })
-            return
-        }
-        all.forEach { item ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.WHITE)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-            }
-            val date = SimpleDateFormat("dd/MM/yyyy  HH:mm", Locale("th", "TH"))
-                .format(Date(item.createdAt))
-            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val info = TextView(this).apply {
-                text = "${money.format(item.amount)} \n$date"
-                textSize = 16f; setTextColor(dark)
-                setPadding(0, dp(4), 0, dp(4))
-            }
-            top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-            val edit = Button(this).apply {
-                text = "แก้ไข"; textSize = 11f
-                setOnClickListener { editItem(item) }
-            }
-            val delete = Button(this).apply {
-                text = "ลบ"; textSize = 11f
-                setTextColor(Color.rgb(180, 45, 45))
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("ยืนยันการลบ")
-                        .setMessage("ต้องการลบรายการ ${money.format(item.amount)} บาท หรือไม่?")
-                        .setNegativeButton("ยกเลิก", null)
-                        .setPositiveButton("ลบ") { _, _ -> db.delete(item.id); refresh() }
-                        .show()
-                }
-            }
-            top.addView(edit); top.addView(delete)
-            row.addView(top)
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
-        }
+        val rows = db.all()
+        val today = rows.filter { it.createdAt >= startDay(now) && it.createdAt <= now }.sumOf { it.amount }
+        val week = rows.filter { it.createdAt >= startWeekSunday(now) && it.createdAt <= now }.sumOf { it.amount }
+        content.addView(TextView(this).apply { text = "สรุปรายได้"; textSize = 21f; setTextColor(dark); setTypeface(null,Typeface.BOLD); setPadding(0,dp(8),0,dp(16)) })
+        summaryCard("รายวัน", today, "ยอดรวมตั้งแต่เที่ยงคืนวันนี้")
+        summaryCard("รายสัปดาห์", week, "เริ่มต้นสัปดาห์ในวันอาทิตย์")
+    }
+    private fun summaryCard(title: String, total: Long, note: String) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(16),dp(14),dp(16),dp(14)) }
+        box.addView(label(title))
+        box.addView(TextView(this).apply { text = "${money.format(total)} บาท"; textSize = 26f; setTextColor(green); setTypeface(null,Typeface.BOLD); setPadding(0,dp(5),0,dp(4)) })
+        box.addView(label(note,12f))
+        content.addView(box, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) })
     }
 
-    private fun editItem(item: Income) {
-        val field = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(item.amount.toString())
-            textSize = 22f
-            selectAll()
-        }
-        AlertDialog.Builder(this)
-            .setTitle("แก้ไขจำนวนเงิน")
-            .setView(field)
-            .setNegativeButton("ยกเลิก", null)
-            .setPositiveButton("บันทึก") { _, _ ->
-                val value = field.text.toString().toLongOrNull()
-                if (value == null || value <= 0) {
-                    Toast.makeText(this, "กรุณากรอกตัวเลขมากกว่า 0", Toast.LENGTH_SHORT).show()
-                } else {
-                    db.update(item.id, value)
-                    refresh()
-                }
-            }
-            .show()
-    }
-
-    override fun onDestroy() {
-        db.close()
-        super.onDestroy()
-    }
+    override fun onDestroy() { db.close(); super.onDestroy() }
 }
