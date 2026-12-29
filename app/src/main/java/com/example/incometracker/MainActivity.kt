@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(18), dp(18), dp(12))
         }
         val title = TextView(this).apply {
-            text = "💰  บันทึกรายได้"
+            text = "💰  บันทึก"
             textSize = 25f
             setTextColor(dark)
             setTypeface(null, Typeface.BOLD)
@@ -93,7 +93,7 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(14), dp(16), dp(16))
             setBackgroundColor(Color.WHITE)
         }
-        inputCard.addView(label("จำนวนเงิน (บาท)"))
+        inputCard.addView(label("จำนวน"))
         amountInput = EditText(this).apply {
             hint = "0"
             textSize = 28f
@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         }
         inputCard.addView(amountInput, LinearLayout.LayoutParams(-1, dp(58)))
         val save = Button(this).apply {
-            text = "＋  บันทึกรายได้"
+            text = "＋  บันทึก"
             setTextColor(Color.WHITE)
             setBackgroundColor(green)
             setOnClickListener {
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         inputCard.addView(save, LinearLayout.LayoutParams(-1, dp(52)))
         root.addView(inputCard)
 
-        root.addView(label("สรุปรายได้").apply { setPadding(0, dp(20), 0, dp(8)) })
+        root.addView(label("สรุป").apply { setPadding(0, dp(20), 0, dp(8)) })
         summary = TextView(this).apply {
             textSize = 28f
             setTypeface(null, Typeface.BOLD)
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(12), 0, dp(8))
         }
-        listOf("รายวัน", "รายสัปดาห์", "รายเดือน").forEachIndexed { index, text ->
+        listOf("วัน", "สัปดาห์", "เดือน").forEachIndexed { index, text ->
             val b = Button(this).apply {
                 this.text = text
                 textSize = 12f
